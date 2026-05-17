@@ -1,0 +1,447 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hệ Thống Tự Tạo Trắc Nghiệm Dược Liệu Qua Hình Ảnh</title>
+    <style>
+        :root {
+            --primary: #2e7d32;
+            --primary-light: #e8f5e9;
+            --secondary: #0288d1;
+            --chemical: #f57c00;
+            --action: #7b1fa2;
+            --bg: #f5f7fa;
+            --text: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 0;
+        }
+
+        .header {
+            background-color: var(--primary);
+            color: white;
+            padding: 25px 15px;
+            text-align: center;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+        }
+
+        .header h1 { margin: 0; font-size: 22px; text-transform: uppercase; }
+        .header p { margin: 8px 0 0 0; font-size: 14px; opacity: 0.9; }
+
+        .container {
+            max-width: 850px;
+            margin: 20px auto;
+            padding: 0 15px 100px 15px;
+        }
+
+        /* Vùng nhập liệu */
+        .manager-box {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+            border-top: 4px solid var(--primary);
+        }
+
+        .manager-box h3 { margin-top: 0; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+
+        .med-input-row {
+            display: grid;
+            grid-template-columns: 150px 1fr;
+            gap: 15px;
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            position: relative;
+        }
+
+        .med-input-row .btn-remove {
+            position: absolute; top: -10px; right: -10px;
+            background: #c62828; color: white; border: none;
+            width: 24px; height: 24px; border-radius: 50%;
+            cursor: pointer; font-weight: bold; font-size: 12px;
+        }
+
+        .upload-zone {
+            border: 2px dashed #bbb;
+            border-radius: 6px;
+            padding: 10px;
+            text-align: center;
+            position: relative;
+            background: #fff;
+            height: 140px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+        .upload-zone input[type="file"] {
+            position: absolute; top:0; left:0; width:100%; height:100%; opacity:0; cursor:pointer;
+        }
+        .upload-zone img { max-width: 100%; max-height: 100%; display: none; border-radius: 4px; }
+        .upload-zone span { font-size: 12px; color: #777; text-align: center; }
+
+        .fields-zone {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        .fields-zone .full-width { grid-column: span 2; }
+
+        .form-group { display: flex; flex-direction: column; }
+        .form-group label { font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #555; }
+        .form-group input, .form-group textarea {
+            padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: inherit; font-size: 14px;
+        }
+        .form-group textarea { resize: vertical; height: 40px; }
+
+        .action-bar { display: flex; gap: 10px; margin-top: 15px; }
+        .btn-action {
+            flex: 1; padding: 12px; font-size: 15px; font-weight: bold; border: none; border-radius: 6px; cursor: pointer; color: white;
+        }
+        .btn-add { background: #0288d1; }
+        .btn-add:hover { background: #01579b; }
+        .btn-generate { background: #2e7d32; }
+        .btn-generate:hover { background: #1b5e20; }
+
+        /* Vùng câu hỏi trắc nghiệm sản sinh */
+        .question-block {
+            background: white; border-radius: 10px; padding: 20px; margin-bottom: 25px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.06); border-left: 5px solid #ccc;
+        }
+        .question-block.type-bp { border-left-color: var(--secondary); }
+        .question-block.type-tphh { border-left-color: var(--chemical); }
+        .question-block.type-cd { border-left-color: var(--action); }
+
+        .question-title { font-weight: 600; font-size: 16px; line-height: 1.5; margin-top: 0; margin-bottom: 15px; }
+        
+        .badge {
+            display: inline-block; padding: 3px 8px; border-radius: 4px; font-size: 11px;
+            color: white; font-weight: bold; margin-right: 8px; text-transform: uppercase;
+        }
+        .badge.bp { background: var(--secondary); }
+        .badge.tphh { background: var(--chemical); }
+        .badge.cd { background: var(--action); }
+
+        .q-image-box { text-align: center; margin-bottom: 15px; background: #fafafa; padding: 10px; border-radius: 6px; border: 1px solid #eaeaea; }
+        .q-image-box img { max-width: 100%; max-height: 250px; border-radius: 4px; }
+
+        .answers { list-style: none; padding: 0; margin: 0; }
+        .answers li { margin-bottom: 10px; }
+        .answers label {
+            display: flex; align-items: center; padding: 12px; border: 1px solid #e0e0e0;
+            border-radius: 6px; cursor: pointer; background: #fff; transition: all 0.2s; font-size: 15px;
+        }
+        .answers label:hover { background: var(--primary-light); border-color: var(--primary); }
+        .answers input { margin-right: 12px; transform: scale(1.15); flex-shrink: 0; }
+
+        .correct-ans { background-color: #c8e6c9 !important; border-color: #4caf50 !important; font-weight: bold; }
+        .wrong-ans { background-color: #ffcdd2 !important; border-color: #f44336 !important; }
+
+        .footer-bar {
+            position: fixed; bottom: 0; left: 0; right: 0; background: white; padding: 15px; border-top: 1px solid #ddd;
+            display: flex; justify-content: center; box-shadow: 0 -3px 10px rgba(0,0,0,0.1); z-index: 1000;
+        }
+        .btn-submit { background: var(--primary); color: white; border: none; padding: 12px 40px; font-size: 16px; font-weight: bold; border-radius: 6px; cursor: pointer; width: 100%; max-width: 400px; }
+        .btn-submit:hover { background: #1b5e20; }
+
+        #result-box {
+            display: none; background: #e8f5e9; color: #1b5e20; padding: 20px; border-radius: 8px; border: 1px solid #c8e6c9;
+            text-align: center; margin-bottom: 30px; font-size: 18px; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Hệ Thống Tự Tạo Trắc Nghiệm Dược Liệu Qua Hình Ảnh</h1>
+    <p>Tự bấm thêm vị thuốc, tự tải ảnh lên và nhập thông tin để tự động sinh đề thi</p>
+</div>
+
+<div class="container">
+    <div class="manager-box" id="creator-section">
+        <h3>✨ Nhập danh sách dược liệu ôn thi</h3>
+        <div id="med-rows-container">
+            </div>
+        <div class="action-bar">
+            <button type="button" class="btn-action btn-add" onclick="addNewMedRow()">➕ Thêm vị thuốc mới</button>
+            <button type="button" class="btn-action btn-generate" onclick="generateQuizFromInput()">⚙️ Khởi tạo đề thi trắc nghiệm</button>
+        </div>
+    </div>
+
+    <div id="result-box"></div>
+
+    <form id="quizForm">
+        <div id="quiz-holder"></div>
+        <div class="footer-bar" id="submit-bar" style="display: none;">
+            <button type="button" class="btn-submit" onclick="checkAnswers()">Nộp Bài Chấm Điểm</button>
+        </div>
+    </form>
+</div>
+
+<script>
+    let rowCounter = 0;
+    let localMedData = [];
+    let quizQuestions = [];
+
+    // Tự động thêm một hàng nhập liệu trống khi vừa mở trang web
+    window.onload = function() {
+        addNewMedRow();
+    };
+
+    // Hàm thêm một khối nhập liệu dược liệu kèm ảnh mới
+    function addNewMedRow() {
+        rowCounter++;
+        const container = document.getElementById('med-rows-container');
+        
+        const row = document.createElement('div');
+        row.className = 'med-input-row';
+        row.id = `med_row_${rowCounter}`;
+        row.innerHTML = `
+            <button type="button" class="btn-remove" onclick="removeMedRow(${rowCounter})">✕</button>
+            
+            <div class="upload-zone">
+                <span>📸 Chọn ảnh<br>dược liệu</span>
+                <input type="file" accept="image/*" onchange="previewMedImage(this, ${rowCounter})">
+                <img id="img_preview_${rowCounter}">
+            </div>
+
+            <div class="fields-zone">
+                <div class="form-group">
+                    <label>Tên dược liệu:</label>
+                    <input type="text" class="input-name" placeholder="Ví dụ: Ba kích">
+                </div>
+                <div class="form-group">
+                    <label>Bộ phận dùng (BPD):</label>
+                    <input type="text" class="input-bp" placeholder="Ví dụ: Rễ">
+                </div>
+                <div class="form-group">
+                    <label>Thành phần hóa học (TPHH):</label>
+                    <input type="text" class="input-tphh" placeholder="Ví dụ: Anthranoid">
+                </div>
+                <div class="form-group">
+                    <label>Công dụng chính:</label>
+                    <input type="text" class="input-cd" placeholder="Ví dụ: Bổ gân cốt, hạ huyết áp">
+                </div>
+            </div>
+        `;
+        container.appendChild(row);
+    }
+
+    // Hàm xóa hàng nhập liệu
+    function removeMedRow(id) {
+        const row = document.getElementById(`med_row_${id}`);
+        if(row) row.remove();
+    }
+
+    // Hàm đọc và hiển thị ảnh thu nhỏ ngay lập tức khi chọn file
+    function previewMedImage(input, id) {
+        const zone = input.parentElement;
+        const span = zone.querySelector('span');
+        const img = document.getElementById(`img_preview_${id}`);
+        
+        if (input.files && input.files[0]) {
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                img.src = e.target.result;
+                img.style.display = 'block';
+                span.style.display = 'none';
+            }
+            reader.readAsDataURL(input.files[0]);
+        }
+    }
+
+    // Thu thập dữ liệu từ giao diện và tiến hành sinh đề thi
+    function generateQuizFromInput() {
+        localMedData = [];
+        const rows = document.querySelectorAll('.med-input-row');
+        
+        rows.forEach(row => {
+            const name = row.querySelector('.input-name').value.trim();
+            const bp = row.querySelector('.input-bp').value.trim();
+            const tphh = row.querySelector('.input-tphh').value.trim();
+            const cd = row.querySelector('.input-cd').value.trim();
+            const imgEl = row.querySelector('.upload-zone img');
+            const imgSrc = imgEl.style.display === 'block' ? imgEl.src : '';
+
+            // Chỉ lấy những dòng đã nhập đủ thông tin cốt lõi
+            if (name && bp && tphh && cd) {
+                localMedData.push({ name, bp, tphh, cd, image: imgSrc });
+            }
+        });
+
+        if (localMedData.length < 4) {
+            alert("⚠️ Bạn cần nhập đầy đủ thông tin của ít nhất 4 vị thuốc khác nhau để hệ thống có đủ dữ liệu tạo phương án nhiễu A, B, C, D!");
+            return;
+        }
+
+        buildQuizQuestions();
+    }
+
+    // Tạo mảng phương án nhiễu ngẫu nhiên từ chính danh sách bạn vừa nhập
+    function getDistractors(field, correctValue, count = 3) {
+        let allValues = [...new Set(localMedData.map(item => item[field]))].filter(v => v !== correctValue);
+        allValues.sort(() => 0.5 - Math.random());
+        return allValues.slice(0, count);
+    }
+
+    // Xây dựng bộ câu hỏi trắc nghiệm
+    function buildQuizQuestions() {
+        quizQuestions = [];
+        let qId = 1;
+
+        localMedData.forEach(item => {
+            // 1. Câu hỏi Bộ phận dùng
+            let bpOptions = [item.bp, ...getDistractors('bp', item.bp)];
+            bpOptions.sort(() => 0.5 - Math.random());
+            quizQuestions.push({
+                id: qId++,
+                type: "bp",
+                badgeText: "Bộ phận dùng",
+                title: `Bộ phận dùng chủ yếu của dược liệu có trong hình ảnh này là phần nào?`,
+                image: item.image,
+                options: bpOptions,
+                correct: item.bp
+            });
+
+            // 2. Câu hỏi Thành phần hoá học
+            let tphhOptions = [item.tphh, ...getDistractors('tphh', item.tphh)];
+            tphhOptions.sort(() => 0.5 - Math.random());
+            quizQuestions.push({
+                id: qId++,
+                type: "tphh",
+                badgeText: "Thành phần hoá học",
+                title: `Thành phần hóa học chính đặc trưng có trong vị thuốc này là gì?`,
+                image: item.image,
+                options: tphhOptions,
+                correct: item.tphh
+            });
+
+            // 3. Câu hỏi Công dụng
+            let cdOptions = [item.cd, ...getDistractors('cd', item.cd)];
+            cdOptions.sort(() => 0.5 - Math.random());
+            quizQuestions.push({
+                id: qId++,
+                type: "cd",
+                badgeText: "Công dụng chính",
+                title: `Tác dụng hay công dụng lâm sàng chính của vị thuốc trong hình là gì?`,
+                image: item.image,
+                options: cdOptions,
+                correct: item.cd
+            });
+        });
+
+        // Xáo trộn ngẫu nhiên thứ tự toàn bộ đề thi để tăng tính thử thách
+        quizQuestions.sort(() => 0.5 - Math.random());
+
+        renderQuizHTML();
+    }
+
+    // Hiển thị đề thi ra màn hình
+    function renderQuizHTML() {
+        const holder = document.getElementById('quiz-holder');
+        holder.innerHTML = ""; // Làm sạch đề cũ
+
+        quizQuestions.forEach((q, idx) => {
+            let labels = ['A', 'B', 'C', 'D'];
+            let htmlOptions = q.options.map((opt, i) => `
+                <li>
+                    <label data-ans="${opt.replace(/"/g, '&quot;')}">
+                        <input type="radio" name="question_${q.id}" value="${opt.replace(/"/g, '&quot;')}">
+                        <span>${labels[i]}. ${opt}</span>
+                    </label>
+                </li>
+            `).join('');
+
+            // Khung hiển thị ảnh nếu có ảnh tải lên
+            let imageTag = q.image ? `<div class="q-image-box"><img src="${q.image}"></div>` : `<div class="q-image-box" style="color:#999; font-size:13px; padding:20px;">⚠️ Vị thuốc này chưa được nạp ảnh minh họa</div>`;
+
+            let block = document.createElement('div');
+            block.className = `question-block type-${q.type}`;
+            block.id = `block_${q.id}`;
+            block.innerHTML = `
+                <p class="question-title">
+                    <span class="badge ${q.type}">${q.badgeText}</span>
+                    Câu ${idx + 1}: ${q.title}
+                </p>
+                ${imageTag}
+                <ul class="answers">${htmlOptions}</ul>
+            `;
+            holder.appendChild(block);
+        });
+
+        // Ẩn khung nhập dữ liệu đi để tập trung làm bài
+        document.getElementById('creator-section').style.display = 'none';
+        // Hiển thị thanh nộp bài cố định dưới chân trang
+        document.getElementById('submit-bar').style.display = 'flex';
+        
+        // Cuộn màn hình xuống vùng làm bài
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Chấm điểm và tô màu đáp án
+    function checkAnswers() {
+        let score = 0;
+        let total = quizQuestions.length;
+
+        quizQuestions.forEach(q => {
+            const form = document.getElementById('quizForm');
+            const selected = form.elements[`question_${q.id}`].value;
+            const block = document.getElementById(`block_${q.id}`);
+            const labels = block.querySelectorAll('.answers label');
+
+            labels.forEach(label => {
+                label.classList.remove('correct-ans', 'wrong-ans');
+                let attrVal = label.getAttribute('data-ans');
+                
+                if (attrVal === q.correct) {
+                    label.classList.add('correct-ans'); // Tô xanh đáp án đúng
+                }
+                if (selected && attrVal === selected && selected !== q.correct) {
+                    label.classList.add('wrong-ans'); // Tô đỏ phương án chọn sai
+                }
+            });
+
+            if (selected === q.correct) {
+                score++;
+            }
+        });
+
+        const rBox = document.getElementById('result-box');
+        rBox.style.display = 'block';
+        rBox.innerHTML = `🏆 HOÀN THÀNH BÀI THI: Bạn làm đúng ${score} / ${total} câu! Đạt tỷ lệ: ${((score/total)*100).toFixed(1)}%`;
+        
+        // Thêm nút để người dùng có thể quay lại sửa đổi danh sách thuốc nếu muốn
+        if(!document.getElementById('btn-back-editor')) {
+            const backBtn = document.createElement('button');
+            backBtn.id = 'btn-back-editor';
+            backBtn.type = 'button';
+            backBtn.className = 'btn-action btn-add';
+            backBtn.style.marginTop = '15px';
+            backBtn.innerText = '🔄 Quay lại chỉnh sửa / Thêm bớt vị thuốc';
+            backBtn.onclick = function() {
+                document.getElementById('creator-section').style.display = 'block';
+                document.getElementById('quiz-holder').innerHTML = "";
+                document.getElementById('submit-bar').style.display = 'none';
+                rBox.style.display = 'none';
+                backBtn.remove();
+            };
+            rBox.appendChild(backBtn);
+        }
+
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
